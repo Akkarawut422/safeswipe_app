@@ -1,124 +1,150 @@
-"""FastAPI ของ SafeSwipe
-
-รัน:  uvicorn app:app --port 8000   แล้วเปิด http://localhost:8000
-ข้อมูลเทรน: ตัวแปรแวดล้อม DATA_PATH หรือไฟล์ creditcard.csv / creditcard_synthetic.csv ในโฟลเดอร์นี้
-ต้องรัน worker เดียว (เก็บ session ใน memory)
-"""
-from __future__ import annotations
-
 import os
+import json
 from contextlib import asynccontextmanager
-from pathlib import Path
-
-from fastapi import FastAPI, Request
-from fastapi.exceptions import RequestValidationError
+from typing import Optional
+from fastapi import FastAPI, Request, Query
 from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
+from service import SafeSwipeEngine
 
-from service import ALL_MODELS, MAX_BYTES, MAX_ROWS, MODEL_NAME, AppError, Engine
-
-BASE = Path(__file__).parent
-DEFAULT_FP_COST = 175.0
-engine = Engine()
-
-
-def find_data() -> str:
-    """หาไฟล์ข้อมูลสำหรับเทรน"""
-    cands = [os.environ.get("DATA_PATH"), BASE / "creditcard.csv",
-             BASE / "data" / "creditcard.csv", BASE / "creditcard_synthetic.csv"]
-    for c in cands:
-        if c and Path(c).exists():
-            return str(c)
-    raise FileNotFoundError("ไม่พบ creditcard.csv (หรือตั้ง DATA_PATH)")
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+engine = SafeSwipeEngine()
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    path = find_data()
-    print(f"[SafeSwipe] กำลังเทรนจาก {path} ...")
-    engine.fit(path)
+    real_path = os.path.join(BASE_DIR, "creditcard.csv")
+    syn_path = os.path.join(BASE_DIR, "creditcard_synthetic.csv")
+    path = real_path if os.path.exists(real_path) else syn_path
+    print(f"[SafeSwipe] กำลังเตรียมข้อมูลและเทรนโมเดลเริ่มต้นจาก {path} ...")
+    engine.fit(path, train_all=False)
     print("[SafeSwipe] พร้อมให้บริการ")
     yield
 
 
-app = FastAPI(title="SafeSwipe", lifespan=lifespan)
+app = FastAPI(title="SafeSwipe Fraud Detection", lifespan=lifespan)
+
+static_dir = os.path.join(BASE_DIR, "static")
+if os.path.exists(static_dir):
+    app.mount("/static", StaticFiles(directory=static_dir), name="static")
 
 
-@app.exception_handler(AppError)
-async def app_error_handler(_: Request, exc: AppError):
-    return JSONResponse(status_code=exc.status,
-                        content={"error": {"code": exc.code, "message": exc.message}})
-
-
-@app.exception_handler(RequestValidationError)
-async def validation_handler(_: Request, exc: RequestValidationError):
-    return JSONResponse(status_code=422, content={"error": {
-        "code": "bad_request", "message": "พารามิเตอร์ไม่ถูกต้อง"}})
-
-
-def _fp(v: float) -> float:
-    if v < 0:
-        raise AppError("bad_fp_cost", "FP Cost ต้องไม่ติดลบ")
-    return v
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    return JSONResponse(
+        status_code=400,
+        content={"error": {"message": str(exc)}},
+    )
 
 
 @app.get("/")
-def index():
-    return FileResponse(BASE / "static" / "index.html")
-
-
-@app.get("/health")
-def health():
-    return {"status": "ok", "models": [MODEL_NAME]}
+async def index():
+    for fname in ("index.html", "index_2.html"):
+        fpath = os.path.join(BASE_DIR, "static", fname)
+        if os.path.exists(fpath):
+            return FileResponse(fpath)
+    return JSONResponse(status_code=404, content={"error": {"message": "ไม่พบไฟล์หน้าเว็บในโฟลเดอร์ static"}})
 
 
 @app.get("/api/meta")
-def meta():
-    return {
-        "data_file": Path(engine.data_file).name,
-        "is_synthetic": "synthetic" in engine.data_file.lower(),
-        "default_fp_cost": DEFAULT_FP_COST,
-        "default_threshold": engine.best_threshold(DEFAULT_FP_COST),
-        "val_pr_auc": engine.val_pr_auc,
-        "counts": engine.counts,
-        "models": [{"name": m, "ready": m == MODEL_NAME} for m in ALL_MODELS],
-        "limits": {"max_rows": MAX_ROWS, "max_mb": MAX_BYTES // 1024 // 1024},
-    }
+async def get_meta(fp_cost: float = Query(175.0)):
+    return engine.get_meta(fp_cost=fp_cost)
+
+
+@app.post("/api/train")
+async def train_models(
+    model: Optional[str] = Query(None),
+    all_models: bool = Query(False),
+    fp_cost: float = Query(175.0),
+):
+    engine.train(model_name=model, train_all=all_models, fp_cost=fp_cost)
+    return {"meta": engine.get_meta(fp_cost=fp_cost)}
 
 
 @app.get("/api/best-threshold")
-def best_threshold(fp_cost: float = DEFAULT_FP_COST):
-    return {"threshold": engine.best_threshold(_fp(fp_cost))}
+async def best_threshold(
+    fp_cost: float = Query(175.0),
+    model: Optional[str] = Query(None),
+):
+    if model:
+        th = engine.get_best_threshold(model_name=model, fp_cost=fp_cost)
+        return {"model": model, "threshold": th}
+    thresholds = engine.get_all_best_thresholds(fp_cost=fp_cost)
+    return {"thresholds": thresholds}
 
 
 @app.post("/api/analyze")
-async def analyze(request: Request, fp_cost: float = DEFAULT_FP_COST,
-                  sample: str | None = None, name: str | None = None):
-    fp = _fp(fp_cost)
-    if sample:
-        if sample != "test_sample":
-            raise AppError("bad_sample", "ไม่พบไฟล์ตัวอย่างที่ขอ", 404)
-        s = engine.analyze_sample()
-    else:
-        s = engine.analyze_bytes(await request.body(), (name or "ไฟล์ที่อัปโหลด")[:100])
-    thr = engine.best_threshold(fp)
-    return {"session_id": s["id"], "source": s["source"], "n_rows": len(s["scores"]),
-            "has_label": s["y"] is not None, "threshold": thr,
-            "result": engine.result(s, thr, fp)}
+async def analyze_data(
+    request: Request,
+    fp_cost: float = Query(175.0),
+    model: str = Query("Logistic Regression"),
+    thresholds_json: Optional[str] = Query(None),
+    sample: Optional[str] = Query(None),
+    name: Optional[str] = Query(None),
+):
+    parsed_thresholds = {}
+    if thresholds_json:
+        try:
+            parsed_thresholds = json.loads(thresholds_json)
+        except json.JSONDecodeError:
+            parsed_thresholds = {}
+
+    use_sample = sample == "test_sample"
+    raw_bytes = None if use_sample else await request.body()
+
+    return engine.analyze(
+        file_bytes=raw_bytes,
+        filename=name,
+        use_sample=use_sample,
+        active_model=model,
+        thresholds=parsed_thresholds,
+        fp_cost=fp_cost,
+    )
 
 
 @app.get("/api/result")
-def result(session_id: str, threshold: float, fp_cost: float = DEFAULT_FP_COST):
-    return engine.result(engine.get(session_id), threshold, _fp(fp_cost))
+async def get_result(
+    session_id: str = Query(...),
+    threshold: float = Query(...),
+    fp_cost: float = Query(175.0),
+    model: str = Query(...),
+):
+    return engine.get_single_result(
+        session_id=session_id,
+        model_name=model,
+        threshold=threshold,
+        fp_cost=fp_cost,
+    )
 
 
 @app.get("/api/flagged")
-def flagged(session_id: str, threshold: float, limit: int = 50, offset: int = 0):
-    limit = max(1, min(limit, 500))
-    return engine.flagged(engine.get(session_id), threshold, limit, max(0, offset))
+async def get_flagged(
+    session_id: str = Query(...),
+    threshold: float = Query(...),
+    limit: int = Query(50),
+    model: str = Query(...),
+):
+    return engine.get_flagged(
+        session_id=session_id,
+        model_name=model,
+        threshold=threshold,
+        limit=limit,
+    )
 
 
 @app.get("/api/export")
-def export(session_id: str, threshold: float):
-    csv_text = engine.export_csv(engine.get(session_id), threshold)
-    return Response("\ufeff" + csv_text, media_type="text/csv; charset=utf-8",
-                    headers={"Content-Disposition": 'attachment; filename="flagged.csv"'})
+async def export_csv(
+    session_id: str = Query(...),
+    threshold: float = Query(...),
+    model: str = Query(...),
+):
+    csv_text, out_name = engine.export_flagged_csv(
+        session_id=session_id,
+        model_name=model,
+        threshold=threshold,
+    )
+    return Response(
+        content="\ufeff" + csv_text,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{out_name}"'},
+    )

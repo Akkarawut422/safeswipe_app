@@ -1,167 +1,452 @@
-"""ชั้นคำนวณของ SafeSwipe (ไม่ผูกกับ FastAPI จึงทดสอบแยกได้)
-
-ใช้ Preprocessor / สูตรต้นทุนชุดเดียวกับ baseline_lr.py
-"""
-from __future__ import annotations
-
 import io
-import threading
-import time
+import os
 import uuid
-
 import numpy as np
 import pandas as pd
-from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import average_precision_score
-
-from baseline_lr import (FEATURES, SEED, Preprocessor, cost_curve, evaluate_at,
-                         load_raw, time_split)
-
-MODEL_NAME = "Logistic Regression"
-ALL_MODELS = ["Autoencoder", "Logistic Regression", "Random Forest", "Isolation Forest"]
-MAX_ROWS = 100_000
-MAX_BYTES = 30 * 1024 * 1024
-MAX_SESSIONS = 8
-TTL_SECONDS = 30 * 60
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.metrics import average_precision_score, confusion_matrix
+from models import build_models
 
 
-class AppError(Exception):
-    """ข้อผิดพลาดที่แสดงให้ผู้ใช้เห็นเป็นภาษาไทย"""
-
-    def __init__(self, code: str, message: str, status: int = 422) -> None:
-        super().__init__(message)
-        self.code, self.message, self.status = code, message, status
+FEATURE_COLS = ["Time"] + [f"V{i}" for i in range(1, 29)] + ["Amount"]
+MODEL_ORDER = ["Autoencoder", "Logistic Regression", "Random Forest", "Isolation Forest"]
 
 
-class Engine:
-    """เทรนโมเดลตอนเริ่มระบบ และให้คะแนนไฟล์ที่ผู้ใช้ส่งมา"""
+class SafeSwipeEngine:
+    def __init__(self):
+        self.models = {}
+        self.scaler = StandardScaler()
+        self.dataset_name = ""
+        self.is_synthetic = True
 
-    def __init__(self) -> None:
-        self.sessions: dict[str, dict] = {}
-        self.lock = threading.Lock()
+        self.X_train = None
+        self.y_train = None
+        self.X_val = None
+        self.y_val = None
+        self.X_test = None
+        self.y_test = None
+        self.df_test = None
+        self.amount_val = None
+        self.counts = {
+            "train": {"rows": 0, "fraud": 0},
+            "val": {"rows": 0, "fraud": 0},
+            "test": {"rows": 0, "fraud": 0},
+        }
 
-    # ------------------------------------------------------------ เทรน
-    def fit(self, path: str) -> None:
-        df = load_raw(path)
-        tr, va, te = time_split(df)
-        self.data_file = str(path)
-        self.pre = Preprocessor().fit(tr)
-        self.model = LogisticRegression(class_weight="balanced", max_iter=1000,
-                                        random_state=SEED)
-        self.model.fit(self.pre.transform(tr), tr["Class"].to_numpy())
-        self.val_scores = self._proba(va)
-        self.val_y = va["Class"].to_numpy()
-        self.val_amt = va["Amount"].to_numpy()
-        self.val_pr_auc = float(average_precision_score(self.val_y, self.val_scores))
-        self.val_normal_sorted = np.sort(self.val_scores[self.val_y == 0])
-        self.test_df = te
-        self.counts = {k: {"rows": len(d), "fraud": int(d["Class"].sum())}
-                       for k, d in [("train", tr), ("val", va), ("test", te)]}
+        self.val_scores_cache = {}
+        self.val_normal_scores = {}
+        self.sessions = {}
 
-    def _proba(self, df: pd.DataFrame) -> np.ndarray:
-        return self.model.predict_proba(self.pre.transform(df))[:, 1]
+        self.metadata = {
+            "Autoencoder": {
+                "name": "Autoencoder",
+                "type": "Unsupervised",
+                "ready": False,
+                "val_pr_auc": None,
+                "default_threshold": 0.5,
+                "score_min": 0.0,
+                "score_max": 5.0,
+            },
+            "Logistic Regression": {
+                "name": "Logistic Regression",
+                "type": "Supervised",
+                "ready": False,
+                "val_pr_auc": None,
+                "default_threshold": 0.5,
+                "score_min": 0.0,
+                "score_max": 1.0,
+            },
+            "Random Forest": {
+                "name": "Random Forest",
+                "type": "Supervised",
+                "ready": False,
+                "val_pr_auc": None,
+                "default_threshold": 0.5,
+                "score_min": 0.0,
+                "score_max": 1.0,
+            },
+            "Isolation Forest": {
+                "name": "Isolation Forest",
+                "type": "Unsupervised",
+                "ready": False,
+                "val_pr_auc": None,
+                "default_threshold": 0.5,
+                "score_min": 0.0,
+                "score_max": 1.0,
+            },
+        }
 
-    def best_threshold(self, fp_cost: float) -> float:
-        """Threshold ที่ต้นทุนต่ำสุดบน Validation"""
-        return cost_curve(self.val_scores, self.val_y, self.val_amt, fp_cost)["threshold"]
+    def _prepare_features(self, df: pd.DataFrame) -> np.ndarray:
+        work = df.copy()
+        for col in FEATURE_COLS:
+            if col not in work.columns:
+                work[col] = 0.0
+        work = work[FEATURE_COLS].fillna(0.0)
+        work["Amount"] = np.log1p(np.maximum(0.0, work["Amount"].values))
+        return work.values.astype(np.float64)
 
-    # ---------------------------------------------------------- ให้คะแนน
-    def _score(self, df: pd.DataFrame) -> tuple[np.ndarray, np.ndarray, np.ndarray | None]:
-        missing = [c for c in FEATURES if c not in df.columns]
-        if missing:
-            shown = ", ".join(missing[:5]) + (" ..." if len(missing) > 5 else "")
-            raise AppError("missing_columns", f"ไฟล์ขาดคอลัมน์ {shown}")
-        if len(df) == 0:
-            raise AppError("empty_file", "ไฟล์ไม่มีข้อมูล")
-        if len(df) > MAX_ROWS:
-            raise AppError("too_many_rows", f"ไฟล์มีเกิน {MAX_ROWS:,} แถว")
-        x = df[FEATURES].apply(pd.to_numeric, errors="coerce")
-        if x.isna().any().any():
-            raise AppError("bad_values", "ไฟล์มีค่าว่างหรือค่าที่ไม่ใช่ตัวเลขในคอลัมน์ V1-V28/Amount")
-        if (x["Amount"] < 0).any():
-            raise AppError("bad_amount", "คอลัมน์ Amount มีค่าติดลบ")
-        y = None
-        if "Class" in df.columns:
-            y = pd.to_numeric(df["Class"], errors="coerce")
-            if y.isna().any() or not y.isin([0, 1]).all():
-                raise AppError("bad_class", "คอลัมน์ Class ต้องเป็น 0 หรือ 1 เท่านั้น")
-            y = y.to_numpy().astype(int)
-        return self._proba(x), x["Amount"].to_numpy(), y
+    def _get_scores(self, name: str, X_scaled: np.ndarray) -> np.ndarray:
+        model = self.models[name]
+        for method_name in ("score", "predict_score", "predict_scores", "anomaly_score"):
+            if hasattr(model, method_name):
+                return np.asarray(getattr(model, method_name)(X_scaled), dtype=np.float64).ravel()
 
-    def _new_session(self, scores, amount, y, ids, source) -> dict:
-        s = {"id": uuid.uuid4().hex, "scores": scores, "amount": amount, "y": y,
-             "ids": ids, "source": source, "created": time.time()}
-        with self.lock:
-            now = time.time()
-            self.sessions = {k: v for k, v in self.sessions.items()
-                             if now - v["created"] < TTL_SECONDS}
-            while len(self.sessions) >= MAX_SESSIONS:
-                oldest = min(self.sessions, key=lambda k: self.sessions[k]["created"])
-                del self.sessions[oldest]
-            self.sessions[s["id"]] = s
-        return s
+        if hasattr(model, "predict_proba"):
+            return np.asarray(model.predict_proba(X_scaled)[:, 1], dtype=np.float64)
 
-    def analyze_bytes(self, body: bytes, name: str = "ไฟล์ที่อัปโหลด") -> dict:
-        if not body:
-            raise AppError("empty_file", "ไม่ได้รับไฟล์")
-        if len(body) > MAX_BYTES:
-            raise AppError("file_too_large", "ไฟล์ใหญ่เกิน 30 MB", 413)
-        try:
-            df = pd.read_csv(io.BytesIO(body))
-        except Exception:
-            raise AppError("bad_csv", "อ่านไฟล์ CSV ไม่ได้ ตรวจสอบรูปแบบไฟล์")
-        scores, amount, y = self._score(df)
-        ids = [f"ROW-{i + 1:06d}" for i in range(len(df))]
-        return self._new_session(scores, amount, y, ids, name)
+        inner = getattr(model, "model", None) or getattr(model, "clf", None) or getattr(model, "estimator", None)
+        if inner is not None:
+            if hasattr(inner, "predict_proba"):
+                return np.asarray(inner.predict_proba(X_scaled)[:, 1], dtype=np.float64)
+            if hasattr(inner, "decision_function"):
+                raw = -inner.decision_function(X_scaled)
+                return 1.0 / (1.0 + np.exp(-raw))
 
-    def analyze_sample(self) -> dict:
-        """ไฟล์ตัวอย่าง: โกงทั้งหมดใน Test + ปกติสุ่มให้ครบ 3,000 แถว"""
-        te = self.test_df
-        fr, nm = te[te["Class"] == 1], te[te["Class"] == 0]
-        nm = nm.sample(min(len(nm), max(3000 - len(fr), 0)), random_state=SEED)
-        df = pd.concat([fr, nm]).sort_values("Time")
-        scores, amount, y = self._score(df)
-        ids = [f"TEST-{i}" for i in df.index]
-        return self._new_session(scores, amount, y, ids, "ตัวอย่างจากชุด Test")
+        if name == "Isolation Forest" and hasattr(model, "decision_function"):
+            raw = -model.decision_function(X_scaled)
+            return 1.0 / (1.0 + np.exp(-raw))
+        elif name == "Autoencoder" and hasattr(model, "predict"):
+            recon = model.predict(X_scaled)
+            return np.mean((X_scaled - recon) ** 2, axis=1)
 
-    def get(self, sid: str) -> dict:
-        s = self.sessions.get(sid)
-        if not s or time.time() - s["created"] > TTL_SECONDS:
-            raise AppError("session_not_found",
-                           "ไม่พบผลการวิเคราะห์ (อาจหมดอายุ) กรุณาวิเคราะห์ไฟล์ใหม่", 404)
-        return s
+        raise AttributeError(f"ไม่พบเมธอดคำนวณคะแนนใน {type(model).__name__}")
 
-    # -------------------------------------------------------------- ผลลัพธ์
-    def result(self, s: dict, thr: float, fp_cost: float) -> dict:
-        scores, amount, y = s["scores"], s["amount"], s["y"]
-        pred = scores >= thr
-        n, flagged = len(scores), int(pred.sum())
-        out = {"n_rows": n, "has_label": y is not None, "fp_cost": fp_cost,
-               "threshold": float(thr), "flagged": flagged, "alert_rate": flagged / n}
-        if y is None:
-            out["flagged_amount"] = float(amount[pred].sum())
-            out["review_cost"] = fp_cost * flagged
-        else:
-            out.update(evaluate_at(scores, y, amount, float(thr), fp_cost))
-            out["tp_amount"] = float(amount[pred & (y == 1)].sum())
+    def _compute_best_threshold(self, name: str, fp_cost: float = 175.0) -> float:
+        scores = self.val_scores_cache.get(name)
+        if scores is None or len(scores) == 0:
+            return self.metadata[name]["default_threshold"]
+
+        candidates = np.quantile(scores, np.linspace(0.01, 0.995, 160))
+        best_th = float(np.median(scores))
+        min_cost = float("inf")
+
+        for th in candidates:
+            preds = (scores >= th).astype(int)
+            fp = int(np.sum((preds == 1) & (self.y_val == 0)))
+            fn_loss = float(np.sum(self.amount_val[(preds == 0) & (self.y_val == 1)]))
+            total_cost = fp * fp_cost + fn_loss
+            if total_cost < min_cost:
+                min_cost = total_cost
+                best_th = float(th)
+        return round(best_th, 4)
+
+    def get_best_threshold(self, model_name: str, fp_cost: float = 175.0) -> float:
+        if model_name not in self.metadata:
+            raise ValueError(f"ไม่พบโมเดล {model_name}")
+        th = self._compute_best_threshold(model_name, fp_cost=fp_cost)
+        self.metadata[model_name]["default_threshold"] = th
+        return th
+
+    def get_all_best_thresholds(self, fp_cost: float = 175.0) -> dict:
+        out = {}
+        for name, meta in self.metadata.items():
+            if meta["ready"]:
+                out[name] = self.get_best_threshold(name, fp_cost=fp_cost)
         return out
 
-    def flagged(self, s: dict, thr: float, limit: int = 50, offset: int = 0) -> dict:
-        scores = s["scores"]
-        idx = np.where(scores >= thr)[0]
-        idx = idx[np.argsort(-scores[idx], kind="stable")]
-        page = idx[offset: offset + limit]
-        norm = self.val_normal_sorted
-        rows = [{"id": s["ids"][i], "score": float(scores[i]),
-                 "amount": float(s["amount"][i]),
-                 "actual": None if s["y"] is None else int(s["y"][i]),
-                 "percentile": float(np.searchsorted(norm, scores[i], side="right") / len(norm) * 100)}
-                for i in page]
-        return {"total": int(len(idx)), "rows": rows}
+    def fit(self, data_path: str, train_all: bool = False):
+        self.dataset_name = os.path.basename(data_path)
+        self.is_synthetic = "synthetic" in self.dataset_name.lower()
 
-    def export_csv(self, s: dict, thr: float) -> str:
-        d = self.flagged(s, thr, limit=len(s["scores"]))
-        df = pd.DataFrame(d["rows"])
-        if s["y"] is None and "actual" in df:
-            df = df.drop(columns=["actual"])
-        return df.to_csv(index=False)
+        df = pd.read_csv(data_path)
+        X = self._prepare_features(df)
+        y = df["Class"].values.astype(int)
+        amounts = df["Amount"].fillna(0.0).values.astype(np.float64)
+
+        indices = np.arange(len(df))
+        idx_temp, idx_test = train_test_split(
+            indices, test_size=0.20, stratify=y, random_state=42
+        )
+        idx_train, idx_val = train_test_split(
+            idx_temp, test_size=0.25, stratify=y[idx_temp], random_state=42
+        )
+
+        self.df_test = df.iloc[idx_test].reset_index(drop=True)
+        self.X_test, self.y_test = X[idx_test], y[idx_test]
+
+        test_out_path = os.path.join(
+            os.path.dirname(os.path.abspath(data_path)), "test_20_percent.csv"
+        )
+        self.df_test.to_csv(test_out_path, index=False)
+        print(f"[SafeSwipe] บันทึกชุดทดสอบ 20% ({len(self.df_test)} แถว) ไปที่ {test_out_path}")
+
+        self.scaler = StandardScaler()
+        normal_train_mask = y[idx_train] == 0
+        self.scaler.fit(X[idx_train][normal_train_mask])
+
+        self.X_train = self.scaler.transform(X[idx_train])
+        self.y_train = y[idx_train]
+
+        self.X_val = self.scaler.transform(X[idx_val])
+        self.y_val = y[idx_val]
+        self.amount_val = amounts[idx_val]
+
+        self.counts = {
+            "train": {"rows": int(len(idx_train)), "fraud": int(np.sum(self.y_train == 1))},
+            "val": {"rows": int(len(idx_val)), "fraud": int(np.sum(self.y_val == 1))},
+            "test": {"rows": int(len(idx_test)), "fraud": int(np.sum(self.y_test == 1))},
+        }
+
+        self.models = build_models()
+        self.val_scores_cache.clear()
+        self.val_normal_scores.clear()
+        for name in self.metadata:
+            self.metadata[name]["ready"] = False
+            self.metadata[name]["val_pr_auc"] = None
+
+        if train_all:
+            self.train(train_all=True)
+        else:
+            self.train(model_name="Logistic Regression", train_all=False)
+
+    def _fit_single(self, name: str, fp_cost: float = 175.0):
+        model = self.models[name]
+        if name in ("Logistic Regression", "Random Forest"):
+            model.fit(self.X_train, self.y_train)
+        elif name == "Isolation Forest":
+            try:
+                model.fit(self.X_train, self.y_train)
+            except TypeError:
+                model.fit(self.X_train)
+        elif name == "Autoencoder":
+            try:
+                model.fit(self.X_train, self.y_train)
+            except TypeError:
+                normal_X = self.X_train[self.y_train == 0]
+                try:
+                    model.fit(normal_X)
+                except TypeError:
+                    model.fit(normal_X, normal_X)
+
+        val_scores = self._get_scores(name, self.X_val)
+        self.val_scores_cache[name] = val_scores
+        self.val_normal_scores[name] = np.sort(val_scores[self.y_val == 0])
+
+        pr_auc = float(average_precision_score(self.y_val, val_scores))
+        best_th = self._compute_best_threshold(name, fp_cost=fp_cost)
+
+        self.metadata[name]["ready"] = True
+        self.metadata[name]["val_pr_auc"] = round(pr_auc, 4)
+        self.metadata[name]["default_threshold"] = best_th
+        self.metadata[name]["score_min"] = float(np.min(val_scores))
+        self.metadata[name]["score_max"] = float(np.max(val_scores))
+
+    def train(self, model_name: str = None, train_all: bool = False, fp_cost: float = 175.0):
+        if train_all:
+            for name in MODEL_ORDER:
+                if name in self.models:
+                    self._fit_single(name, fp_cost=fp_cost)
+        elif model_name and model_name in self.models:
+            self._fit_single(model_name, fp_cost=fp_cost)
+
+    def get_meta(self, fp_cost: float = 175.0) -> dict:
+        models_list = []
+        for name in MODEL_ORDER:
+            m = dict(self.metadata[name])
+            if m["ready"]:
+                m["default_threshold"] = self._compute_best_threshold(name, fp_cost=fp_cost)
+            models_list.append(m)
+
+        return {
+            "data_file": self.dataset_name,
+            "is_synthetic": self.is_synthetic,
+            "counts": self.counts,
+            "limits": {"max_mb": 250},
+            "models": models_list,
+        }
+
+    def _compute_metrics_for_scores(
+        self,
+        model_name: str,
+        scores: np.ndarray,
+        y_true: np.ndarray,
+        amounts: np.ndarray,
+        threshold: float,
+        fp_cost: float,
+    ) -> dict:
+        n_rows = len(scores)
+        preds = (scores >= threshold).astype(int)
+        flagged = int(np.sum(preds == 1))
+        alert_rate = float(flagged / n_rows) if n_rows > 0 else 0.0
+        flagged_amount = float(np.sum(amounts[preds == 1]))
+        review_cost = float(flagged * fp_cost)
+
+        has_label = y_true is not None
+        out = {
+            "model": model_name,
+            "threshold": float(threshold),
+            "n_rows": int(n_rows),
+            "has_label": has_label,
+            "flagged": flagged,
+            "alert_rate": alert_rate,
+            "flagged_amount": round(flagged_amount, 2),
+            "review_cost": round(review_cost, 2),
+        }
+
+        if has_label:
+            tn, fp, fn, tp = confusion_matrix(y_true, preds, labels=[0, 1]).ravel()
+            precision = float(tp / (tp + fp)) if (tp + fp) > 0 else 0.0
+            recall = float(tp / (tp + fn)) if (tp + fn) > 0 else 0.0
+            f1 = float(2 * precision * recall / (precision + recall)) if (precision + recall) > 0 else 0.0
+
+            fn_loss = float(np.sum(amounts[(preds == 0) & (y_true == 1)]))
+            total_cost = float(fp * fp_cost + fn_loss)
+            no_system_cost = float(np.sum(amounts[y_true == 1]))
+            net_saved = float(no_system_cost - total_cost)
+
+            out.update({
+                "tp": int(tp),
+                "fp": int(fp),
+                "tn": int(tn),
+                "fn": int(fn),
+                "precision": precision,
+                "recall": recall,
+                "f1": f1,
+                "total_cost": round(total_cost, 2),
+                "no_system_cost": round(no_system_cost, 2),
+                "net_saved": round(net_saved, 2),
+            })
+
+        return out
+
+    def analyze(
+        self,
+        file_bytes: bytes = None,
+        filename: str = None,
+        use_sample: bool = False,
+        active_model: str = "Logistic Regression",
+        thresholds: dict = None,
+        fp_cost: float = 175.0,
+    ) -> dict:
+        thresholds = thresholds or {}
+
+        if use_sample or not file_bytes:
+            fraud_df = self.df_test[self.df_test["Class"] == 1]
+            normal_df = self.df_test[self.df_test["Class"] == 0]
+            n_fraud = min(40, len(fraud_df))
+            n_normal = 400 - n_fraud
+            df_eval = pd.concat([
+                fraud_df.sample(n=n_fraud, random_state=42),
+                normal_df.sample(n=n_normal, random_state=42),
+            ]).sample(frac=1, random_state=42).reset_index(drop=True)
+            source_name = "ข้อมูลตัวอย่าง (Test Sample)"
+        else:
+            df_eval = pd.read_csv(io.BytesIO(file_bytes))
+            source_name = filename or "uploaded.csv"
+
+        missing = [c for c in ["Amount"] + [f"V{i}" for i in range(1, 29)] if c not in df_eval.columns]
+        if missing:
+            raise ValueError(f"ไฟล์ขาดคอลัมน์ที่จำเป็น: {', '.join(missing[:5])}")
+
+        has_label = "Class" in df_eval.columns
+        X_eval = self.scaler.transform(self._prepare_features(df_eval))
+        amounts = df_eval["Amount"].fillna(0.0).values.astype(np.float64)
+        y_true = df_eval["Class"].values.astype(int) if has_label else None
+
+        scores_by_model = {}
+        results = {}
+        used_thresholds = {}
+
+        for name in MODEL_ORDER:
+            meta = self.metadata[name]
+            if not meta["ready"]:
+                continue
+            scores = self._get_scores(name, X_eval)
+            scores_by_model[name] = scores
+            th = float(thresholds.get(name, meta["default_threshold"]))
+            used_thresholds[name] = th
+            results[name] = self._compute_metrics_for_scores(
+                model_name=name,
+                scores=scores,
+                y_true=y_true,
+                amounts=amounts,
+                threshold=th,
+                fp_cost=fp_cost,
+            )
+
+        if not results:
+            raise ValueError("ยังไม่มีโมเดลที่พร้อมใช้งาน กรุณากดเทรนโมเดลก่อน")
+
+        session_id = uuid.uuid4().hex[:12]
+        self.sessions[session_id] = {
+            "source": source_name,
+            "df": df_eval,
+            "y_true": y_true,
+            "amounts": amounts,
+            "scores": scores_by_model,
+        }
+        if len(self.sessions) > 10:
+            oldest = next(iter(self.sessions))
+            del self.sessions[oldest]
+
+        return {
+            "session_id": session_id,
+            "source": source_name,
+            "model": active_model,
+            "results": results,
+            "thresholds": used_thresholds,
+        }
+
+    def get_single_result(self, session_id: str, model_name: str, threshold: float, fp_cost: float) -> dict:
+        sess = self.sessions.get(session_id)
+        if not sess:
+            raise ValueError("ไม่พบ Session การทดสอบ กรุณากดวิเคราะห์ใหม่อีกครั้ง")
+        if model_name not in sess["scores"]:
+            raise ValueError(f"โมเดล {model_name} ยังไม่ได้ถูกคำนวณในรอบนี้")
+
+        return self._compute_metrics_for_scores(
+            model_name=model_name,
+            scores=sess["scores"][model_name],
+            y_true=sess["y_true"],
+            amounts=sess["amounts"],
+            threshold=threshold,
+            fp_cost=fp_cost,
+        )
+
+    def get_flagged(self, session_id: str, model_name: str, threshold: float, limit: int = 50) -> dict:
+        sess = self.sessions.get(session_id)
+        if not sess or model_name not in sess["scores"]:
+            return {"total": 0, "rows": []}
+
+        scores = sess["scores"][model_name]
+        y_true = sess["y_true"]
+        flagged_idx = np.where(scores >= threshold)[0]
+        sorted_idx = flagged_idx[np.argsort(-scores[flagged_idx])]
+        total = int(len(sorted_idx))
+
+        norm_ref = self.val_normal_scores.get(model_name)
+        rows = []
+        for idx in sorted_idx[:limit]:
+            sc = float(scores[idx])
+            if norm_ref is not None and len(norm_ref) > 0:
+                pct_val = float(np.searchsorted(norm_ref, sc, side="right") / len(norm_ref) * 100.0)
+            else:
+                pct_val = float(np.mean(scores <= sc) * 100.0)
+
+            rows.append({
+                "id": int(idx) + 1,
+                "actual": int(y_true[idx]) if y_true is not None else None,
+                "score": sc,
+                "percentile": pct_val,
+            })
+
+        return {"total": total, "rows": rows}
+
+    def export_flagged_csv(self, session_id: str, model_name: str, threshold: float):
+        sess = self.sessions.get(session_id)
+        if not sess or model_name not in sess["scores"]:
+            raise ValueError("ไม่พบข้อมูลสำหรับส่งออก")
+
+        scores = sess["scores"][model_name]
+        flagged_idx = np.where(scores >= threshold)[0]
+        sorted_idx = flagged_idx[np.argsort(-scores[flagged_idx])]
+
+        df_out = sess["df"].iloc[sorted_idx].copy()
+        df_out.insert(0, "Row_ID", sorted_idx + 1)
+        df_out.insert(1, "Model", model_name)
+        df_out.insert(2, "Score", np.round(scores[sorted_idx], 6))
+        df_out.insert(3, "Threshold", threshold)
+
+        safe_model = model_name.lower().replace(" ", "_")
+        return df_out.to_csv(index=False), f"flagged_{safe_model}.csv"
