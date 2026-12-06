@@ -1,0 +1,5 @@
+﻿Experiment,Final_Train_Loss,Val_PR_AUC,Threshold,Precision(%),Recall(%),F1_Score(%),FP,FN,Total_Cost(EUR)
+"1. Baseline (SGD, Shallow, No Reg)",0.18694,0.1821,3.5732,12.07,81.63,21.02,583,18,103898.48
+"2. Optimizer Tuning (Adam, lr=0.001)",0.18563,0.1831,3.6435,11.73,81.63,20.51,602,18,107223.48
+3. Deep Bottleneck + L2 + EarlyStop,0.23026,0.209,2.2855,11.66,81.63,20.41,606,18,107885.72
+4. Final Tuned (+Cost Threshold),0.23026,0.209,25.531,45.16,28.57,35.0,34,70,13818.51
