@@ -1,3 +1,4 @@
+import time
 import numpy as np
 from sklearn.linear_model import LogisticRegression
 from sklearn.ensemble import RandomForestClassifier, IsolationForest
@@ -36,12 +37,15 @@ class LogisticModel(BaseFraudModel):
         self.clf = LogisticRegression(max_iter=1000, class_weight="balanced", random_state=42)
 
     def fit(self, X_train: np.ndarray, y_train: np.ndarray):
+        print(f"[SafeSwipe] กำลังเทรนโมเดล {self.name} ({self.model_type})...", flush=True)
+        t0 = time.perf_counter()
         Xs = self.scaler.fit_transform(X_train)
         self.clf.fit(Xs, y_train)
         s = self.clf.predict_proba(Xs)[:, 1]
         self.score_min = float(np.min(s))
         self.score_max = float(np.max(s))
         self.ready = True
+        print(f"[SafeSwipe] เทรน {self.name} เสร็จสิ้น! (ใช้เวลา {time.perf_counter() - t0:.2f} วินาที)", flush=True)
 
     def score(self, X: np.ndarray) -> np.ndarray:
         Xs = self.scaler.transform(X)
@@ -60,12 +64,15 @@ class RandomForestModel(BaseFraudModel):
         )
 
     def fit(self, X_train: np.ndarray, y_train: np.ndarray):
+        print(f"[SafeSwipe] กำลังเทรนโมเดล {self.name} ({self.model_type})...", flush=True)
+        t0 = time.perf_counter()
         Xs = self.scaler.fit_transform(X_train)
         self.clf.fit(Xs, y_train)
         s = self.clf.predict_proba(Xs)[:, 1]
         self.score_min = float(np.min(s))
         self.score_max = float(np.max(s))
         self.ready = True
+        print(f"[SafeSwipe] เทรน {self.name} เสร็จสิ้น! (ใช้เวลา {time.perf_counter() - t0:.2f} วินาที)", flush=True)
 
     def score(self, X: np.ndarray) -> np.ndarray:
         Xs = self.scaler.transform(X)
@@ -83,6 +90,8 @@ class IsolationForestModel(BaseFraudModel):
         )
 
     def fit(self, X_train: np.ndarray, y_train: np.ndarray):
+        print(f"[SafeSwipe] กำลังเทรนโมเดล {self.name} ({self.model_type})...", flush=True)
+        t0 = time.perf_counter()
         Xs = self.scaler.fit_transform(X_train)
         normal_X = Xs[y_train == 0] if np.any(y_train == 0) else Xs
         self.clf.fit(normal_X)
@@ -91,6 +100,7 @@ class IsolationForestModel(BaseFraudModel):
         self.score_min = float(np.min(raw))
         self.score_max = float(np.max(raw))
         self.ready = True
+        print(f"[SafeSwipe] เทรน {self.name} เสร็จสิ้น! (ใช้เวลา {time.perf_counter() - t0:.2f} วินาที)", flush=True)
 
     def score(self, X: np.ndarray) -> np.ndarray:
         Xs = self.scaler.transform(X)
@@ -109,6 +119,8 @@ class AutoencoderModel(BaseFraudModel):
         )
 
     def fit(self, X_train: np.ndarray, y_train: np.ndarray):
+        print(f"[SafeSwipe] กำลังเทรนโมเดล {self.name} ({self.model_type})...", flush=True)
+        t0 = time.perf_counter()
         Xs = self.scaler.fit_transform(X_train)
         normal_X = Xs[y_train == 0] if np.any(y_train == 0) else Xs
         self.net.fit(normal_X, normal_X)
@@ -117,6 +129,7 @@ class AutoencoderModel(BaseFraudModel):
         self.score_min = float(np.min(mse))
         self.score_max = float(np.max(mse))
         self.ready = True
+        print(f"[SafeSwipe] เทรน {self.name} เสร็จสิ้น! (ใช้เวลา {time.perf_counter() - t0:.2f} วินาที)", flush=True)
 
     def score(self, X: np.ndarray) -> np.ndarray:
         Xs = self.scaler.transform(X)
