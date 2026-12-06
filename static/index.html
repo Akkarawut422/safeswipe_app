@@ -4,19 +4,45 @@
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>SafeSwipe | Fraud Detection & Model Evaluation</title>
 <style>
-:root{--navy:#111b35;--blue:#2864e8;--blue2:#eaf1ff;--ink:#17233f;--muted:#77839b;--line:#e5eaf3;--bg:#f4f7fc;--red:#e94b5b;--green:#20a36b;--amber:#d68a16;--card:#fff}
-*{box-sizing:border-box}body{margin:0;font-family:Inter,"Noto Sans Thai",Tahoma,Arial,sans-serif;background:var(--bg);color:var(--ink)}button,input,select{font:inherit}button{cursor:pointer;border:0;border-radius:10px;padding:10px 15px;font-weight:700;transition:.15s}button:hover{filter:brightness(.97);transform:translateY(-1px)}button:disabled{opacity:.45;cursor:not-allowed;transform:none}.primary{background:var(--blue);color:white}.secondary{background:white;color:var(--blue);border:1px solid #cbd9fb}.success{background:var(--green);color:white}.ghost{background:#f3f6fc;color:#52617d;border:1px solid var(--line)}.danger{background:#fff0f1;color:#c93648;border:1px solid #ffd7dc}
+:root{--navy:#111b35;--blue:#2864e8;--blue2:#eaf1ff;--ink:#17233f;--muted:#64718a;--line:#e5eaf3;--bg:#f4f7fc;--red:#e94b5b;--green:#20a36b;--amber:#d68a16;--card:#fff}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,"Noto Sans Thai",Tahoma,Arial,sans-serif;background:var(--bg);color:var(--ink)}button,input,select{font:inherit}button{cursor:pointer;border:0;border-radius:10px;padding:11px 16px;font-weight:700;transition:.15s}button:hover{filter:brightness(.97);transform:translateY(-1px)}button:disabled{opacity:.45;cursor:not-allowed;transform:none}.primary{background:var(--blue);color:white}.secondary{background:white;color:var(--blue);border:1px solid #cbd9fb}.success{background:var(--green);color:white}.ghost{background:#f3f6fc;color:#52617d;border:1px solid var(--line)}.danger{background:#fff0f1;color:#c93648;border:1px solid #ffd7dc}
 .app{display:flex;min-height:100vh}
+/* แถบเมนูด้านซ้าย (คงขนาดเดิมทั้งหมด) */
 .sidebar{width:238px;background:var(--navy);color:#d9e2f5;padding:22px 14px;display:flex;flex-direction:column;flex-shrink:0;position:sticky;top:0;height:100vh;overflow-y:auto}
-.brand{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:800;padding:4px 10px 26px}.shield{display:grid;place-items:center;background:#244b9b;color:white;width:39px;height:39px;border-radius:13px;font-size:22px}.brand small{display:block;font-size:11px;color:#9eaccb;font-weight:500}.nav{display:grid;gap:6px}.nav button{color:#b9c5df;text-align:left;background:transparent;padding:12px 13px;font-weight:600}.nav button.active,.nav button:hover{background:#254c9d;color:white}.navlabel{font-size:10px;color:#7f91b8;letter-spacing:1px;padding:17px 13px 4px}.sidefoot{margin-top:auto;border:1px solid #2b3958;border-radius:12px;padding:13px;color:#9eaccb;font-size:11px;line-height:1.7}.main{flex:1;min-width:0;padding:28px 30px 40px}.top{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:22px}.eyebrow{font-size:11px;color:var(--blue);font-weight:800;letter-spacing:.08em}.top h1{margin:5px 0;font-size:26px}.sub{color:var(--muted);font-size:13px}.status{background:#e8f8f0;color:#178956;border-radius:30px;padding:8px 13px;font-size:11px;font-weight:800;white-space:nowrap}.status:before{content:"";display:inline-block;width:7px;height:7px;background:#24b879;border-radius:50%;margin-right:7px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:15px;padding:18px;box-shadow:0 3px 12px #15264a05}.section-title{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;font-weight:800;font-size:15px}.section-title small{font-size:11px;color:var(--muted);font-weight:500}.muted{color:var(--muted)}.tiny{font-size:11px;color:var(--muted)}.info{padding:13px 15px;background:#f2f6ff;border:1px solid #e0eaff;border-radius:11px;color:#52617d;font-size:12px;line-height:1.7;margin-bottom:15px}.warning{background:#fff8e9;border-color:#f6e5bd;color:#805b19}.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin-bottom:16px}.kpi{display:flex;gap:12px;align-items:center}.kicon{width:40px;height:40px;border-radius:12px;background:var(--blue2);display:grid;place-items:center;font-size:19px}.kicon.red{background:#fff0f1}.kicon.green{background:#e8f8f0}.kicon.amber{background:#fff5e3}.klabel{font-size:11px;color:var(--muted)}.kvalue{font-size:24px;font-weight:800;margin-top:3px}.kfoot{font-size:10px;color:#929db0;margin-top:3px}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin-bottom:15px}.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.tabscreen{display:none}.tabscreen.active{display:block}.drop{border:1.5px dashed #a8bef5;background:#f8faff;border-radius:12px;padding:22px 14px;text-align:center}.drop.drag{background:#eaf1ff;border-color:var(--blue)}.drop strong{display:block;font-size:13px}.drop p{font-size:11px;color:var(--muted);margin:7px 0 13px}.file-name{font-size:11px;color:var(--green);margin-top:9px;min-height:15px}.formrow{display:flex;gap:10px;margin-top:13px;flex-wrap:wrap}.formrow label,.field{font-size:11px;color:var(--muted);display:grid;gap:6px;flex:1;min-width:130px}.formrow select,.formrow input,.field input,.field select{border:1px solid var(--line);border-radius:9px;padding:10px;background:white;color:var(--ink);width:100%}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}.actions button{flex:1}.metricgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}.metric{background:#f7f9fd;border:1px solid #edf0f7;border-radius:11px;padding:12px}.metric label{font-size:10px;color:var(--muted)}.metric strong{display:block;font-size:20px;margin-top:5px}.metric small{font-size:10px;color:var(--muted)}.rangehead{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:700}.rangehead b{color:var(--blue);font-size:17px}input[type=range]{width:100%;accent-color:var(--blue);margin:10px 0 3px}.rangeticks{display:flex;justify-content:space-between;color:#9aa5b8;font-size:10px}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:11px;white-space:nowrap}th{text-align:left;color:#8793a8;font-weight:700;background:#f8faff;padding:11px}td{padding:11px;border-bottom:1px solid #edf0f6}tr:last-child td{border-bottom:0}tr.bestrow{background:#f2fbf6}.pill{font-size:10px;font-weight:800;border-radius:20px;padding:4px 8px;background:#fff0f1;color:#d63d4c}.pill.good{background:#e8f8f0;color:#178956}.pill.warn{background:#fff5e3;color:#a66a0b}.pill.blue{background:#eaf1ff;color:#2864e8}.modelcard{border:1px solid var(--line);border-radius:12px;padding:14px;background:#fff}.modelhead{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:800;font-size:13px}.modeldesc{font-size:10px;color:var(--muted);line-height:1.6;margin:8px 0}.modelmeta{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);border-top:1px solid var(--line);padding-top:9px}.matrix{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.matrix div{border-radius:10px;padding:13px;text-align:center}.matrix strong{display:block;font-size:22px}.matrix span{font-size:10px}.tp,.tn{background:#eaf8f1;color:#16794d}.fp,.fn{background:#fff0f1;color:#c93648}.empty{padding:25px;text-align:center;color:var(--muted);font-size:12px}.toast{position:fixed;bottom:20px;right:22px;background:#14213e;color:white;padding:12px 17px;border-radius:11px;box-shadow:0 10px 30px #0002;display:none;font-size:12px;z-index:5}.toast.show{display:block}.pagehead{margin-bottom:15px}.pagehead h2{font-size:17px;margin:0 0 5px}.pagehead p{font-size:12px;color:var(--muted);margin:0}.footnote{font-size:10px;color:#8b96aa;line-height:1.6;margin-top:10px}.hide{display:none!important}
-.mode-switch{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:#e9effa;padding:6px;border-radius:12px;margin-bottom:15px}
-.mode-switch button{background:transparent;color:#52617d;padding:11px 14px;border-radius:9px;font-size:13px}
+.brand{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:800;padding:4px 10px 26px}.shield{display:grid;place-items:center;background:#244b9b;color:white;width:39px;height:39px;border-radius:13px;font-size:22px}.brand small{display:block;font-size:11px;color:#9eaccb;font-weight:500}.nav{display:grid;gap:6px}.nav button{color:#b9c5df;text-align:left;background:transparent;padding:12px 13px;font-weight:600;font-size:14px}.nav button.active,.nav button:hover{background:#254c9d;color:white}.navlabel{font-size:10px;color:#7f91b8;letter-spacing:1px;padding:17px 13px 4px}.sidefoot{margin-top:auto;border:1px solid #2b3958;border-radius:12px;padding:13px;color:#9eaccb;font-size:11px;line-height:1.7}
+
+/* พื้นที่เนื้อหาฝั่งขวา */
+.main{flex:1;min-width:0;padding:28px 32px 44px;font-size:15px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:22px}.eyebrow{font-size:13px;color:var(--blue);font-weight:800;letter-spacing:.06em}.top h1{margin:5px 0;font-size:30px}.sub{color:var(--muted);font-size:15px}.status{background:#e8f8f0;color:#178956;border-radius:30px;padding:9px 15px;font-size:13px;font-weight:800;white-space:nowrap}.status:before{content:"";display:inline-block;width:8px;height:8px;background:#24b879;border-radius:50%;margin-right:8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:15px;padding:20px;box-shadow:0 3px 12px #15264a05}.section-title{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:15px;font-weight:800;font-size:18px}.section-title small{font-size:13px;color:var(--muted);font-weight:600}.muted{color:var(--muted)}.tiny{font-size:14px;color:var(--muted);line-height:1.75}.info{padding:14px 16px;background:#f2f6ff;border:1px solid #e0eaff;border-radius:11px;color:#3d4d6b;font-size:14px;line-height:1.7;margin-bottom:16px}.warning{background:#fff8e9;border-color:#f6e5bd;color:#805b19}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:18px}.kpi{display:flex;gap:14px;align-items:center}.kicon{width:46px;height:46px;border-radius:13px;background:var(--blue2);display:grid;place-items:center;font-size:22px;flex-shrink:0}.kicon.red{background:#fff0f1}.kicon.green{background:#e8f8f0}.kicon.amber{background:#fff5e3}.klabel{font-size:13px;color:var(--muted);font-weight:600}.kvalue{font-size:27px;font-weight:800;margin-top:3px}.kfoot{font-size:12px;color:#7e8ca3;margin-top:3px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.tabscreen{display:none}.tabscreen.active{display:block}
+.drop{border:2px dashed #a8bef5;background:#f8faff;border-radius:12px;padding:24px 16px;text-align:center}.drop.drag{background:#eaf1ff;border-color:var(--blue)}.drop strong{display:block;font-size:16px}.drop p{font-size:13px;color:var(--muted);margin:7px 0 14px}.file-name{font-size:13px;font-weight:600;color:var(--green);margin-top:10px;min-height:18px}
+.formrow{display:flex;gap:12px;margin-top:14px;flex-wrap:wrap}.formrow label,.field{font-size:13px;font-weight:600;color:var(--muted);display:grid;gap:6px;flex:1;min-width:130px}.formrow select,.formrow input,.field input,.field select{border:1px solid var(--line);border-radius:9px;padding:11px;background:white;color:var(--ink);width:100%;font-size:15px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.actions button{flex:1;font-size:15px}
+.metricgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}.metric{background:#f7f9fd;border:1px solid #edf0f7;border-radius:11px;padding:14px}.metric label{font-size:12px;font-weight:600;color:var(--muted)}.metric strong{display:block;font-size:23px;margin-top:5px}.metric small{font-size:12px;color:var(--muted)}
+.rangehead{display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:700}.rangehead b{color:var(--blue);font-size:20px}input[type=range]{width:100%;accent-color:var(--blue);margin:10px 0 4px}.rangeticks{display:flex;justify-content:space-between;color:#7e8ca3;font-size:12px}
+.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:14px;white-space:nowrap}th{text-align:left;color:#66758f;font-weight:700;background:#f8faff;padding:13px 12px;font-size:13px}td{padding:13px 12px;border-bottom:1px solid #edf0f6}tr:last-child td{border-bottom:0}tr.bestrow{background:#f2fbf6}
+.pill{font-size:12px;font-weight:800;border-radius:20px;padding:5px 10px;background:#fff0f1;color:#d63d4c;display:inline-flex;align-items:center;gap:5px}.pill.good{background:#e8f8f0;color:#178956}.pill.warn{background:#fff5e3;color:#a66a0b}.pill.blue{background:#eaf1ff;color:#2864e8}
+.modelcard{border:1px solid var(--line);border-radius:13px;padding:16px;background:#fff}.modelhead{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:800;font-size:16px}.modeldesc{font-size:13px;color:var(--muted);line-height:1.65;margin:10px 0}.modelmeta{display:flex;justify-content:space-between;font-size:12px;font-weight:600;color:var(--muted);border-top:1px solid var(--line);padding-top:10px}
+.matrix{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.matrix div{border-radius:11px;padding:16px;text-align:center}.matrix strong{display:block;font-size:26px;margin-bottom:4px}.matrix span{font-size:13px;font-weight:700}.tp,.tn{background:#eaf8f1;color:#16794d}.fp,.fn{background:#fff0f1;color:#c93648}
+.empty{padding:26px;text-align:center;color:var(--muted);font-size:14px}.toast{position:fixed;bottom:22px;right:24px;background:#14213e;color:white;padding:14px 19px;border-radius:11px;box-shadow:0 10px 30px #0002;display:none;font-size:14px;font-weight:600;z-index:5}.toast.show{display:block}
+.pagehead{margin-bottom:16px}.pagehead h2{font-size:21px;margin:0 0 6px}.pagehead p{font-size:14px;color:var(--muted);margin:0}.footnote{font-size:12px;color:#748299;line-height:1.65;margin-top:12px}.hide{display:none!important}
+.mode-switch{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:#e9effa;padding:6px;border-radius:12px;margin-bottom:16px}
+.mode-switch button{background:transparent;color:#52617d;padding:12px 15px;border-radius:9px;font-size:15px}
 .mode-switch button.active{background:var(--card);color:var(--blue);box-shadow:0 2px 8px #15264a12}
-.thr-box{background:#f8faff;border:1px solid #e2ecff;border-radius:12px;padding:14px;margin-top:13px}
-.btn-sm{padding:6px 11px;font-size:11px;border-radius:8px}
+.thr-box{background:#f8faff;border:1px solid #e2ecff;border-radius:12px;padding:16px;margin-top:13px}
+.btn-sm{padding:8px 13px;font-size:13px;border-radius:8px}
+
+/* แถบแจ้งเตือนสถานะการเทรนชัดเจน */
+.train-banner{display:flex;align-items:center;gap:12px;padding:14px 18px;border-radius:12px;font-size:15px;font-weight:700;margin-top:14px;border:1px solid transparent}
+.train-banner.running{background:#eaf1ff;border-color:#b8d0ff;color:#1d4ed8}
+.train-banner.done{background:#e8f8f0;border-color:#a7e3c5;color:#15794c}
+.spinner{width:18px;height:18px;border:3px solid #93b8ff;border-top-color:#1d4ed8;border-radius:50%;animation:spin .8s linear infinite;flex-shrink:0}
+@keyframes spin{to{transform:rotate(360deg)}}
+
 @media(max-width:1050px){.sidebar{width:205px}.main{padding:22px 18px}.kpis{grid-template-columns:repeat(2,1fr)}.metricgrid{grid-template-columns:repeat(3,1fr)}.grid4{grid-template-columns:repeat(2,1fr)}}
-@media(max-width:680px){.app{display:block}.sidebar{width:100%;padding:12px;display:block;position:static;height:auto;overflow-y:visible}.brand{padding:4px 8px 12px}.nav{display:flex;overflow:auto}.navlabel,.sidefoot{display:none}.nav button{white-space:nowrap;padding:9px;font-size:11px}.main{padding:17px 11px}.top h1{font-size:21px}.status{font-size:9px}.grid2,.grid3,.mode-switch{grid-template-columns:1fr}.kpis{gap:8px}.card{padding:13px}.kvalue{font-size:20px}.metricgrid{grid-template-columns:repeat(2,1fr)}.grid4{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:680px){.app{display:block}.sidebar{width:100%;padding:12px;display:block;position:static;height:auto;overflow-y:visible}.brand{padding:4px 8px 12px}.nav{display:flex;overflow:auto}.navlabel,.sidefoot{display:none}.nav button{white-space:nowrap;padding:9px;font-size:11px}.main{padding:17px 11px}.top h1{font-size:23px}.status{font-size:11px}.grid2,.grid3,.mode-switch{grid-template-columns:1fr}.kpis{gap:8px}.card{padding:14px}.kvalue{font-size:22px}.metricgrid{grid-template-columns:repeat(2,1fr)}.grid4{grid-template-columns:repeat(2,1fr)}}
 </style></head>
 <body><div class="app">
 <aside class="sidebar"><div class="brand"><div class="shield">✓</div><div>SafeSwipe<small>Fraud Detection & Evaluation</small></div></div>
@@ -39,8 +65,8 @@
 <div class="card"><div class="kpi"><div class="kicon green">✓</div><div><div class="klabel">Recall สูงสุด</div><div class="kvalue" id="dashRecall">—</div><div class="kfoot">ผลจากโมเดลที่ดีที่สุดด้าน Recall</div></div></div></div>
 <div class="card"><div class="kpi"><div class="kicon amber">฿</div><div><div class="klabel">ต้นทุนต่ำสุด</div><div class="kvalue" id="dashCost">—</div><div class="kfoot" id="dashBestModel">รอผลทดสอบ</div></div></div></div>
 </div>
-<div class="card" id="recCard" style="margin-bottom:15px"><div class="section-title">โมเดลที่แนะนำ <small id="recNote">รอผลทดสอบ</small></div><div id="recBody" class="empty">ยังไม่มีผลทดสอบ กด “เทรน/ทดสอบทุกโมเดล” ในเมนูทดสอบโมเดลเพื่อให้ระบบแนะนำ</div></div>
-<div class="card" style="margin-bottom:15px"><div class="section-title">ผลเปรียบเทียบโมเดลทั้ง 4 ตัว <small id="dashEvalStatus">ยังไม่มีผลทดสอบ</small></div><div class="tablewrap"><table><thead><tr><th>Model</th><th>Precision</th><th>Recall</th><th>F1-score</th><th>FP</th><th>FN</th><th>Total Cost</th><th>Threshold</th></tr></thead><tbody id="dashboardComparison"><tr><td colspan="8" class="empty">ไปที่เมนูทดสอบโมเดล เลือกโมเดลและรันทดสอบก่อน</td></tr></tbody></table></div><div class="footnote">ผลเปรียบเทียบจะแสดงเฉพาะโมเดลที่เทรนและผ่านการทดสอบแล้ว</div></div>
+<div class="card" id="recCard" style="margin-bottom:16px"><div class="section-title">โมเดลที่แนะนำ <small id="recNote">รอผลทดสอบ</small></div><div id="recBody" class="empty">ยังไม่มีผลทดสอบ กด “ทดสอบทุกโมเดล” ในเมนูทดสอบโมเดลเพื่อให้ระบบแนะนำ</div></div>
+<div class="card" style="margin-bottom:16px"><div class="section-title">ผลเปรียบเทียบโมเดลทั้ง 4 ตัว <small id="dashEvalStatus">ยังไม่มีผลทดสอบ</small></div><div class="tablewrap"><table><thead><tr><th>Model</th><th>Precision</th><th>Recall</th><th>F1-score</th><th>FP</th><th>FN</th><th>Total Cost</th><th>Threshold</th></tr></thead><tbody id="dashboardComparison"><tr><td colspan="8" class="empty">ไปที่เมนูทดสอบโมเดล เลือกโมเดลและรันทดสอบก่อน</td></tr></tbody></table></div><div class="footnote">ผลเปรียบเทียบจะแสดงเฉพาะโมเดลที่เทรนและผ่านการทดสอบแล้ว</div></div>
 <div class="grid2">
 <div class="card"><div class="section-title">สถานะโมเดล <small>Model Registry</small></div><div id="dashModelStatus" class="empty">ยังไม่ได้โหลดสถานะโมเดล</div><div class="footnote">สถานะมาจาก Backend โดยตรง</div></div>
 <div class="card"><div class="section-title">คำอธิบายผลลัพธ์</div><p class="tiny">TP = ตรวจพบ Fraud ถูกต้อง · TN = ตรวจพบ Normal ถูกต้อง</p><p class="tiny">FP = แจ้งเตือนธุรกรรมปกติผิด · FN = พลาดธุรกรรม Fraud</p><p class="tiny">Precision = TP / (TP + FP)</p><p class="tiny">Recall = TP / (TP + FN)</p><p class="tiny">Total Cost = ยอดเงินของโกงที่หลุด (FN) + FP Cost × FP</p></div>
@@ -48,10 +74,10 @@
 
 <section id="models" class="tabscreen">
 <div class="pagehead"><h2>โมเดลและการเทรน</h2><p>เทรนโมเดลแยกทีละตัว หรือเทรนพร้อมกันทั้ง 4 โมเดลบนชุด Train แล้วคำนวณ Threshold บน Validation</p></div>
-<div class="card" style="margin-bottom:15px">
+<div class="card" style="margin-bottom:16px">
   <div class="section-title">ควบคุมการเทรนโมเดล <small id="trainStatusText">พร้อมเทรน</small></div>
   <div class="actions" style="margin-top:0">
-    <select id="trainSingleSelect" style="border:1px solid var(--line);border-radius:9px;padding:10px;background:white;flex:1;min-width:180px">
+    <select id="trainSingleSelect" style="border:1px solid var(--line);border-radius:9px;padding:11px;background:white;flex:1;min-width:180px;font-size:15px">
       <option>Autoencoder</option>
       <option>Logistic Regression</option>
       <option>Random Forest</option>
@@ -60,6 +86,7 @@
     <button class="primary" id="trainSingleBtn" type="button">⚙ เทรนโมเดลที่เลือก</button>
     <button class="success" id="trainAllBtn" type="button">⚡ เทรนทุกโมเดล (4 โมเดล)</button>
   </div>
+  <div id="trainBanner" class="train-banner hide"></div>
 </div>
 <div class="grid2" id="modelCards">
 <div class="modelcard" data-model="Autoencoder"><div class="modelhead">Autoencoder <span class="pill warn">ยังไม่เทรน</span></div><div class="modeldesc">เรียนรู้รูปแบบธุรกรรมปกติ แล้วใช้ Reconstruction Error เป็นคะแนนความผิดปกติ</div><div class="modelmeta"><span>ประเภท: Unsupervised</span><span>Score: Reconstruction Error</span></div></div>
@@ -67,17 +94,16 @@
 <div class="modelcard" data-model="Random Forest"><div class="modelhead">Random Forest <span class="pill warn">ยังไม่เทรน</span></div><div class="modeldesc">รวมผลจาก Decision Trees หลายต้นเพื่อทำนายว่าเป็น Fraud หรือ Normal</div><div class="modelmeta"><span>ประเภท: Supervised</span><span>Score: Fraud Probability</span></div></div>
 <div class="modelcard" data-model="Isolation Forest"><div class="modelhead">Isolation Forest <span class="pill warn">ยังไม่เทรน</span></div><div class="modeldesc">แยกข้อมูลที่ผิดปกติออกจากข้อมูลส่วนใหญ่ด้วยการสุ่มแบ่งฟีเจอร์</div><div class="modelmeta"><span>ประเภท: Unsupervised</span><span>Score: Anomaly Score</span></div></div>
 </div>
-<div class="card" style="margin-top:15px"><div class="section-title">สถานะและ Threshold แนะนำของแต่ละโมเดล</div><div class="tablewrap"><table><thead><tr><th>โมเดล</th><th>ประเภท</th><th>สถานะ</th><th>Val PR-AUC</th><th>Threshold แนะนำ</th></tr></thead><tbody id="artifactRows"></tbody></table></div></div>
+<div class="card" style="margin-top:16px"><div class="section-title">สถานะและ Threshold แนะนำของแต่ละโมเดล</div><div class="tablewrap"><table><thead><tr><th>โมเดล</th><th>ประเภท</th><th>สถานะ</th><th>Val PR-AUC</th><th>Threshold แนะนำ</th></tr></thead><tbody id="artifactRows"></tbody></table></div></div>
 </section>
 
 <section id="testing" class="tabscreen">
-<div class="pagehead"><h2>ทดสอบโมเดลและประเมินผล</h2><p>เลือกโหมดเทรน/ทดสอบทีละโมเดลหรือทุกโมเดล ปรับ Threshold แยกตามโมเดล และเปรียบเทียบผลลัพธ์</p></div>
+<div class="pagehead"><h2>ทดสอบโมเดลและประเมินผล</h2><p>เลือกโหมดทดสอบทีละโมเดลหรือทุกโมเดล ปรับ Threshold แยกตามโมเดล และเปรียบเทียบผลลัพธ์</p></div>
 <div class="info warning hide" id="errBox"></div>
-<div class="info"><b>หมายเหตุ:</b> ไฟล์ต้องมีคอลัมน์ V1–V28 และ Amount ถ้ามีคอลัมน์ Class (0/1) จะคำนวณ TP/FP/FN, Precision, Recall และต้นทุนได้ ถ้าไม่มีจะแสดงจำนวนแจ้งเตือนและค่าตรวจสอบโดยประมาณ</div>
 
 <div class="mode-switch">
-  <button id="modeSingleBtn" class="active" type="button">◉ ฝึก/ทดสอบทีละโมเดล</button>
-  <button id="modeAllBtn" type="button">☷ ฝึก/ทดสอบทุกโมเดล (4 โมเดล)</button>
+  <button id="modeSingleBtn" class="active" type="button">◉ ทดสอบทีละโมเดล</button>
+  <button id="modeAllBtn" type="button">☷ ทดสอบทุกโมเดล (4 โมเดล)</button>
 </div>
 
 <div class="grid2">
@@ -103,13 +129,13 @@
   </div>
 </div>
 
-<!-- โหมดที่ 1: ฝึก/ทดสอบทีละตัว -->
-<div id="singleModePanel" class="card" style="margin-bottom:15px">
+<!-- โหมดที่ 1: ทดสอบทีละตัว -->
+<div id="singleModePanel" class="card" style="margin-bottom:16px">
   <div class="section-title">3. เลือกโมเดลและ Threshold <small id="singleThrBadge">Threshold เริ่มต้น</small></div>
   <div class="grid2" style="margin-bottom:0;align-items:end">
     <div>
       <div class="formrow" style="margin-top:0">
-        <label>เลือกโมเดลที่ต้องการฝึก/ทดสอบ
+        <label>เลือกโมเดลที่ต้องการทดสอบ
           <select id="testModel">
             <option>Autoencoder</option>
             <option>Logistic Regression</option>
@@ -119,14 +145,13 @@
         </label>
       </div>
       <div class="actions" style="margin-top:14px">
-        <button class="ghost" id="trainSelectedModelBtn" type="button">⚙ เทรนโมเดลนี้</button>
         <button class="secondary" id="singleAutoThrBtn" type="button">⚡ Auto Threshold</button>
         <button class="primary" id="runSingleBtn" type="button">▶ วิเคราะห์ไฟล์</button>
       </div>
     </div>
     <div class="thr-box" style="margin-top:0">
       <div class="rangehead">
-        <span>Threshold (<span id="singleModelNameLabel">Logistic Regression</span>)</span>
+        <span>Threshold (<span id="singleModelNameLabel">Autoencoder</span>)</span>
         <b id="singleThrValue">0.5000</b>
       </div>
       <input id="singleThrSlider" type="range" min="0" max="1000" value="500">
@@ -138,12 +163,11 @@
   </div>
 </div>
 
-<!-- โหมดที่ 2: ฝึก/ทดสอบทุกโมเดล -->
-<div id="allModePanel" class="card hide" style="margin-bottom:15px">
+<!-- โหมดที่ 2: ทดสอบทุกโมเดล -->
+<div id="allModePanel" class="card hide" style="margin-bottom:16px">
   <div class="section-title">
     <span>3. ตั้งค่า Threshold แยกตามโมเดล (4 โมเดล)</span>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <button class="ghost btn-sm" id="trainAllInTestBtn" type="button">⚙ เทรนทุกโมเดล</button>
       <button class="secondary btn-sm" id="allAutoThrBtn" type="button">⚡ Auto ทุกโมเดล</button>
       <button class="success btn-sm" id="runEveryBtn" type="button">▶ ทดสอบทุกโมเดล</button>
     </div>
@@ -152,7 +176,7 @@
   <div class="footnote">ปรับ Threshold ของแต่ละโมเดลแยกกันได้อิสระ ผลตารางเปรียบเทียบและ Confusion Matrix จะอัปเดตตามทันที</div>
 </div>
 
-<div class="card" style="margin-bottom:15px">
+<div class="card" style="margin-bottom:16px">
   <div class="section-title">เปรียบเทียบผลลัพธ์แต่ละโมเดล <small id="evalStatus">ยังไม่มีผลทดสอบ</small></div>
   <div class="tablewrap">
     <table>
@@ -166,7 +190,7 @@
 <div class="grid2">
   <div class="card">
     <div class="section-title">Confusion Matrix <small id="matrixModelLabel">เลือกโมเดลหลังทดสอบ</small></div>
-    <div class="formrow" style="margin:0 0 12px">
+    <div class="formrow" style="margin:0 0 14px">
       <label>เลือกโมเดลเพื่อดูรายละเอียด
         <select id="matrixModel">
           <option>Autoencoder</option>
@@ -211,18 +235,46 @@
 <div class="modelcard"><div class="modelhead">Logistic Regression</div><div class="modeldesc" id="hist-Logistic Regression">ยังไม่มีประวัติ</div></div>
 <div class="modelcard"><div class="modelhead">Random Forest</div><div class="modeldesc" id="hist-Random Forest">ยังไม่มีประวัติ</div></div>
 <div class="modelcard"><div class="modelhead">Isolation Forest</div><div class="modeldesc" id="hist-Isolation Forest">ยังไม่มีประวัติ</div></div>
-</div><div class="card" style="margin-top:15px"><div class="section-title">ประวัติการทดสอบ <button class="secondary" id="exportReport" type="button">ส่งออกรายงาน CSV</button></div><div class="tablewrap"><table><thead><tr><th>เวลา</th><th>Dataset</th><th>Model</th><th>Threshold</th><th>FP</th><th>FN</th><th>Total Cost</th></tr></thead><tbody id="historyRows"><tr><td colspan="7" class="empty">ยังไม่มีประวัติการทดสอบ</td></tr></tbody></table></div></div></section>
+</div><div class="card" style="margin-top:16px"><div class="section-title">ประวัติการทดสอบ <button class="secondary" id="exportReport" type="button">ส่งออกรายงาน CSV</button></div><div class="tablewrap"><table><thead><tr><th>เวลา</th><th>Dataset</th><th>Model</th><th>Threshold</th><th>FP</th><th>FN</th><th>Total Cost</th></tr></thead><tbody id="historyRows"><tr><td colspan="7" class="empty">ยังไม่มีประวัติการทดสอบ</td></tr></tbody></table></div></div></section>
 
-<section id="about" class="tabscreen"><div class="pagehead"><h2>เกี่ยวกับ SafeSwipe</h2><p>ระบบตรวจจับการทุจริตและประเมินประสิทธิภาพโมเดล AI</p></div><div class="card"><h3 style="margin-top:0">สถาปัตยกรรมระบบ</h3><div class="info">creditcard.csv → แบ่ง Train / Validation / Test (60/20/20) → Preprocessor (log1p Amount + StandardScaler fit บน Normal Train) → ฝึก Autoencoder, Logistic Regression, Random Forest, Isolation Forest → เลือก Threshold จาก Validation → วิเคราะห์และเปรียบเทียบ</div><h3>สูตรต้นทุน</h3><p class="tiny">ต้นทุนรวม = ยอดเงินของโกงที่หลุด (FN) + FP Cost × จำนวนแจ้งเตือนผิด (FP) · เงินที่ป้องกันได้สุทธิ = ยอดโกงทั้งหมด − ต้นทุนรวม · คำนวณที่ Backend ที่เดียว</p></div></section>
+<section id="about" class="tabscreen">
+  <div class="pagehead">
+    <h2>เกี่ยวกับ SafeSwipe</h2>
+    <p>ระบบตรวจจับการทุจริตและประเมินประสิทธิภาพโมเดล AI</p>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0;font-size:19px">สถาปัตยกรรมระบบ (System Architecture)</h3>
+    <div class="info">creditcard.csv → แบ่ง Train / Validation / Test (60/20/20) → Preprocessor (log1p Amount + StandardScaler fit บน Normal Train) → ฝึก Autoencoder, Logistic Regression, Random Forest, Isolation Forest → เลือก Threshold จาก Validation → วิเคราะห์และเปรียบเทียบ</div>
+
+    <h3 style="font-size:19px">สูตรการคำนวณต้นทุน (Cost Formula)</h3>
+    <p class="tiny" style="margin-bottom:18px">
+      • <b>ต้นทุนรวม (Total Cost)</b> = ยอดเงินของโกงที่หลุด (FN) + (FP Cost × จำนวนแจ้งเตือนผิด (FP))<br>
+      • <b>เงินที่ป้องกันได้สุทธิ (Net Saved)</b> = ยอดโกงทั้งหมด − ต้นทุนรวม (คำนวณที่ Backend ที่เดียว)
+    </p>
+
+    <h3 style="font-size:19px">ข้อจำกัดและข้อควรระวัง (Limitations)</h3>
+    <p class="tiny" style="margin-bottom:18px">
+      • <b>Class Imbalance:</b> ข้อมูลจริงมีสัดส่วน Fraud น้อยมาก (~0.17%) จึงต้องประเมินด้วย PR-AUC และต้นทุนรวมแทน Accuracy<br>
+      • <b>Anonymized Features:</b> คอลัมน์ V1–V28 ผ่านการทำ PCA เพื่อรักษาความลับข้อมูล จึงไม่สามารถอธิบายความหมายรายฟีเจอร์ได้โดยตรง<br>
+      • <b>Simulated Cost:</b> ค่า FP Cost เริ่มต้น (175 €) เป็นค่าสมมติสำหรับจำลองต้นทุนการตรวจสอบและผลกระทบต่อลูกค้า
+    </p>
+
+    <h3 style="font-size:19px">เทคโนโลยีที่ใช้พัฒนา (Tech Stack)</h3>
+    <p class="tiny" style="margin-bottom:0">
+      <b>Backend & AI:</b> Python, FastAPI, Scikit-learn, Autoencoder (Neural Network), Pandas, NumPy<br>
+      <b>Frontend:</b> HTML5, CSS3, Vanilla JavaScript (REST API Integration)
+    </p>
+  </div>
+</section>
 </main></div><div class="toast" id="toast"></div>
 
 <script>
 const $ = id => document.getElementById(id);
 const ALL = ['Autoencoder', 'Logistic Regression', 'Random Forest', 'Isolation Forest'];
 let meta = null, sid = null, file = null, useSample = false, srcName = '';
-let mode = 'single'; // 'single' | 'all'
-let activeModel = 'Logistic Regression';
-let matrixSelectedModel = 'Logistic Regression';
+let mode = 'single';
+let activeModel = 'Autoencoder';
+let matrixSelectedModel = 'Autoencoder';
 let thrByModel = {
   'Autoencoder': 0.5,
   'Logistic Regression': 0.5,
@@ -235,7 +287,7 @@ let thrSrcByModel = {
   'Random Forest': 'auto',
   'Isolation Forest': 'auto'
 };
-let resultsByModel = {}; // { [modelName]: resultObj }
+let resultsByModel = {};
 let hist = [], timers = {};
 
 const fmt = (n, d = 0) => Number(n || 0).toLocaleString('th-TH', { maximumFractionDigits: d });
@@ -249,7 +301,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 function toast(s) {
   $('toast').textContent = s;
   $('toast').classList.add('show');
-  setTimeout(() => $('toast').classList.remove('show'), 2600);
+  setTimeout(() => $('toast').classList.remove('show'), 2800);
 }
 function showError(msg) {
   $('errBox').textContent = '⚠ ' + msg;
@@ -306,6 +358,9 @@ function nav(p) {
     about: ['เกี่ยวกับ SafeSwipe', 'สถาปัตยกรรม สูตรต้นทุน และข้อจำกัด']
   };
   if (t[p]) { $('pageTitle').textContent = t[p][0]; $('pageSub').textContent = t[p][1]; }
+  window.scrollTo({ top: 0, behavior: 'instant' });
+  document.documentElement.scrollTop = 0;
+  document.body.scrollTop = 0;
 }
 document.querySelectorAll('.nav button[data-page]').forEach(b => b.onclick = () => nav(b.dataset.page));
 
@@ -323,7 +378,7 @@ $('modeAllBtn').onclick = () => setMode('all');
 
 function setBusy(b) {
   ['runSingleBtn', 'runEveryBtn', 'demoTest', 'singleAutoThrBtn', 'allAutoThrBtn',
-   'browseTest', 'trainSingleBtn', 'trainAllBtn', 'trainSelectedModelBtn', 'trainAllInTestBtn']
+   'browseTest', 'trainSingleBtn', 'trainAllBtn']
     .forEach(i => { if ($(i)) $(i).disabled = b; });
   if (b) $('evalStatus').textContent = 'กำลังดำเนินการ…';
 }
@@ -377,7 +432,7 @@ function applyMeta(nextMeta) {
 
   const c = meta.counts;
   $('dashModelStatus').innerHTML = meta.models.map(m =>
-    `<div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #edf0f6;font-size:11px"><b>${m.name}</b><span class="pill ${m.ready ? 'good' : 'warn'}">${m.ready ? '✓ พร้อมใช้งาน' : 'ยังไม่ได้เทรน'}</span></div>`
+    `<div style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid #edf0f6;font-size:14px"><b>${m.name}</b><span class="pill ${m.ready ? 'good' : 'warn'}">${m.ready ? '✓ พร้อมใช้งาน' : 'ยังไม่ได้เทรน'}</span></div>`
   ).join('') + `<div class="footnote">Train ${fmt(c.train.rows)} แถว (โกง ${fmt(c.train.fraud)}) · Val ${fmt(c.val.rows)} (โกง ${fmt(c.val.fraud)}) · Test ${fmt(c.test.rows)} (โกง ${fmt(c.test.fraud)})</div>`;
 
   $('artifactRows').innerHTML = meta.models.map(m =>
@@ -412,7 +467,22 @@ async function init() {
 
 async function trainModels(modelName = null, trainAll = false) {
   setBusy(true);
+  const banner = $('trainBanner');
   $('trainStatusText').textContent = trainAll ? 'กำลังเทรนทุกโมเดล…' : `กำลังเทรน ${modelName}…`;
+  banner.className = 'train-banner running';
+  banner.innerHTML = `<div class="spinner"></div><span>${trainAll ? 'กำลังเทรนโมเดลทั้ง 4 ตัวบนชุดข้อมูล Train (60%) และคำนวณ Threshold บน Validation กรุณารอสักครู่…' : `กำลังเทรนโมเดล ${modelName} บนชุดข้อมูล Train (60%) กรุณารอสักครู่…`}</span>`;
+
+  document.querySelectorAll('#modelCards .modelcard').forEach(card => {
+    const name = card.dataset.model;
+    if (trainAll || name === modelName) {
+      const pill = card.querySelector('.pill');
+      if (pill) {
+        pill.textContent = '⏳ กำลังเทรน...';
+        pill.className = 'pill blue';
+      }
+    }
+  });
+
   try {
     const qs = trainAll
       ? `?all_models=true&fp_cost=${fpVal()}`
@@ -420,12 +490,17 @@ async function trainModels(modelName = null, trainAll = false) {
     const d = await api('/api/train' + qs, { method: 'POST' });
     applyMeta(d.meta);
     clearError();
-    toast(trainAll ? 'เทรนครบทั้ง 4 โมเดลแล้ว' : `เทรน ${modelName} เสร็จแล้ว`);
+    const doneMsg = trainAll ? '✓ เทรนโมเดลครบทั้ง 4 ตัวเสร็จสมบูรณ์ พร้อมใช้งานแล้ว!' : `✓ เทรนโมเดล ${modelName} เสร็จสมบูรณ์ พร้อมใช้งานแล้ว!`;
+    $('trainStatusText').textContent = 'เทรนเสร็จสิ้น';
+    banner.className = 'train-banner done';
+    banner.innerHTML = `<span>${doneMsg}</span>`;
+    toast(doneMsg);
     if (sid) await analyze(true);
   } catch (e) {
+    banner.className = 'train-banner hide';
+    $('trainStatusText').textContent = 'เกิดข้อผิดพลาด';
     showError(e.message);
   } finally {
-    $('trainStatusText').textContent = 'พร้อมเทรน';
     setBusy(false);
   }
 }
@@ -624,8 +699,8 @@ function render() {
   $('recNote').textContent = `ประเมินแล้ว ${list.length} โมเดล`;
   $('recBody').className = '';
   const M = (l, v) => `<div class="metric"><label>${l}</label><strong>${v}</strong></div>`;
-  $('recBody').innerHTML = `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px"><span class="pill good">แนะนำ (ต้นทุนต่ำสุด)</span><b style="font-size:20px">${bestCostObj.model}</b><span class="tiny">Threshold ${Number(bestCostObj.threshold).toFixed(4)} · แจ้งเตือน ${fmt(bestCostObj.flagged)} รายการ (${pct(bestCostObj.alert_rate)})</span></div>`
-    + `<div class="metricgrid" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">`
+  $('recBody').innerHTML = `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px"><span class="pill good">แนะนำ (ต้นทุนต่ำสุด)</span><b style="font-size:22px">${bestCostObj.model}</b><span class="tiny">Threshold ${Number(bestCostObj.threshold).toFixed(4)} · แจ้งเตือน ${fmt(bestCostObj.flagged)} รายการ (${pct(bestCostObj.alert_rate)})</span></div>`
+    + `<div class="metricgrid" style="grid-template-columns:repeat(auto-fit,minmax(145px,1fr))">`
     + (lab
       ? M('เงินที่ป้องกันได้สุทธิ', money(bestCostObj.net_saved))
         + M('ต้นทุนรวม', money(bestCostObj.total_cost))
@@ -674,19 +749,26 @@ function renderHistory() {
 // ---------- Event Handlers ----------
 $('trainSingleBtn').onclick = () => trainModels($('trainSingleSelect').value, false);
 $('trainAllBtn').onclick = () => trainModels(null, true);
-$('trainSelectedModelBtn').onclick = () => trainModels(activeModel, false);
-$('trainAllInTestBtn').onclick = () => trainModels(null, true);
 
-$('runSingleBtn').onclick = () => analyze(false);
-$('runEveryBtn').onclick = async () => {
+$('runSingleBtn').onclick = () => {
+  const obj = getModelObj(activeModel);
+  if (!obj || !obj.ready) {
+    showError(`โมเดล ${activeModel} ยังไม่ได้เทรน กรุณาไปเทรนในเมนู "โมเดลและการเทรน" ก่อน`);
+    return;
+  }
+  analyze(false);
+};
+
+$('runEveryBtn').onclick = () => {
   const unready = ALL.filter(m => {
     const obj = getModelObj(m);
     return !obj || !obj.ready;
   });
   if (unready.length) {
-    await trainModels(null, true);
+    showError(`มีโมเดลที่ยังไม่ได้เทรน (${unready.join(', ')}) กรุณาไปเทรนในเมนู "โมเดลและการเทรน" ก่อน`);
+    return;
   }
-  await analyze(false);
+  analyze(false);
 };
 
 $('demoTest').onclick = () => {
